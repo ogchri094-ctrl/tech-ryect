@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Inventario iPhones - ChrisTech</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+* { margin:0; padding:0; box-sizing:border-box; font-family:'Inter', sans-serif; }
+body { background:#f3f4f6; color:#1f2937; padding:20px; }
+
+header{
+    display:flex; justify-content:space-between; align-items:center;
+    background:#ffffff; padding:15px 25px; border-radius:12px;
+    box-shadow:0 6px 20px rgba(0,0,0,0.08); margin-bottom:20px;
+}
+header img{height:50px; border-radius:8px;}
+
+.search-container{
+    display:flex; align-items:center; background:#e5e7eb;
+    padding:8px 12px; border-radius:10px; width:300px;
+}
+.search-container input{
+    flex:1; border:none; outline:none; background:transparent;
+    color:#1f2937; padding:8px; font-size:14px;
+}
+.search-container svg{width:20px; height:20px; stroke:#3b82f6; margin-left:8px;}
+
+#loginForm, #formAgregar{ background:#ffffff; padding:15px; border-radius:12px; box-shadow:0 4px 15px rgba(0,0,0,0.05); margin-bottom:20px;}
+#loginForm input, #formAgregar input, #formAgregar select{ padding:8px; border-radius:8px; border:1px solid #cbd5e1; font-size:14px; margin-right:8px; margin-bottom:8px; }
+#loginForm button, #formAgregar button{ padding:8px 12px; border:none; border-radius:8px; cursor:pointer; background:#3b82f6; color:white; font-weight:600; transition:0.3s; }
+#loginForm button:hover, #formAgregar button:hover{ background:#60a5fa; }
+
+#cartasContainer{
+    display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:20px;
+}
+
+.carta{
+    background:#ffffff; border-radius:12px; padding:15px;
+    box-shadow:0 6px 20px rgba(0,0,0,0.08); transition: transform 0.3s, box-shadow 0.3s;
+    display:flex; flex-direction:column; align-items:center; text-align:center;
+}
+.carta:hover{ transform: translateY(-5px); box-shadow:0 12px 25px rgba(0,0,0,0.15); }
+.carta img{ width:100px; height:100px; object-fit:cover; border-radius:8px; margin-bottom:10px; }
+
+.nombre{ font-weight:600; font-size:16px; margin-bottom:6px; display:flex; align-items:center; justify-content:center; }
+.nombre img{ width:20px; height:20px; margin-right:6px; }
+
+.precio{ font-weight:500; margin-bottom:10px; color:#1f2937; }
+.stock-disponible{ background:#dbeafe; color:#1f2937; padding:4px 10px; border-radius:8px; margin-bottom:10px; font-weight:600; }
+.stock-agotado{ background:#e5e7eb; color:#9ca3af; padding:4px 10px; border-radius:8px; margin-bottom:10px; font-weight:600; }
+
+button{ padding:6px 12px; border:none; border-radius:8px; cursor:pointer; font-weight:600; margin:3px; transition:0.3s, transform 0.2s; }
+button:hover{ transform:scale(1.05); }
+button.agotado{ background:#9ca3af; color:#1f2937; }
+button.agotado:hover{ background:#d1d5db; }
+button.delete{ background:#ef4444; color:#ffffff; }
+button.delete:hover{ background:#fca5a5; }
+button.cliente{ background:#3b82f6; color:white; }
+button.cliente:hover{ background:#60a5fa; }
+</style>
+</head>
+<body>
+
+<header>
+    <img src="christech.jpeg" alt="ChrisTech Logo">
+    <div class="search-container">
+        <input type="text" id="buscador" placeholder="Buscar iPhone...">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+    </div>
+</header>
+
+<!-- LOGIN ADMIN -->
+<form id="loginForm">
+    <input type="text" id="usuario" placeholder="Usuario">
+    <input type="password" id="contrasena" placeholder="Contraseña">
+    <button type="submit">Ingresar</button>
+</form>
+
+<!-- PANEL ADMINISTRADOR -->
+<form id="formAgregar" style="display:none;">
+    <input type="text" id="nombre" placeholder="Nombre del iPhone" required>
+    <input type="text" id="precio" placeholder="Precio" required>
+    <input type="file" id="imagenFile" accept="image/*">
+    <select id="stock">
+        <option value="true">Disponible</option>
+        <option value="false">Vendido / Agotado</option>
+    </select>
+    <button type="submit">Agregar iPhone</button>
+</form>
+
+<!-- CARTAS -->
+<div id="cartasContainer"></div>
+
+<script>
+let productos = JSON.parse(localStorage.getItem('productos')) || [];
+const cartasContainer = document.getElementById('cartasContainer');
+const buscador = document.getElementById('buscador');
+const formAgregar = document.getElementById('formAgregar');
+const loginForm = document.getElementById('loginForm');
+
+// Guarda productos
+function guardarProductos(){ localStorage.setItem('productos', JSON.stringify(productos)); }
+
+// Mostrar productos
+function mostrarProductos(lista){
+    cartasContainer.innerHTML = '';
+    lista.forEach(p=>{
+        const carta = document.createElement('div');
+        carta.className = 'carta';
+        const stockClass = p.stock ? 'stock-disponible' : 'stock-agotado';
+        const clienteBtns = p.stock ? `<button class="cliente">Comprar</button><button class="cliente">Agendar</button>` : '';
+        const adminBtns = loginForm.style.display==='none' ? `<button class="agotado" onclick="toggleAgotado(${p.id})">${p.stock ? 'Vendido' : 'Disponible'}</button>
+            <button class="delete" onclick="eliminarProducto(${p.id})">Eliminar</button>` : '';
+
+        carta.innerHTML = `
+            <img src="${p.img || 'https://cdn-icons-png.flaticon.com/512/888/888879.png'}" alt="${p.nombre}">
+            <div class="nombre"><img src="https://cdn-icons-png.flaticon.com/512/888/888879.png" alt="iPhone Icon">${p.nombre}</div>
+            <div class="precio">${p.precio}</div>
+            <div class="${stockClass}">${p.stock ? 'Disponible' : 'Vendido'}</div>
+            <div>${clienteBtns} ${adminBtns}</div>
+        `;
+        cartasContainer.appendChild(carta);
+    });
+}
+
+// Funciones admin
+function eliminarProducto(id){
+    productos = productos.filter(p=>p.id!==id);
+    guardarProductos();
+    mostrarProductos(productos);
+}
+function toggleAgotado(id){
+    const producto = productos.find(p=>p.id===id);
+    producto.stock = !producto.stock;
+    guardarProductos();
+    mostrarProductos(productos);
+}
+
+// Buscador
+buscador.addEventListener('input', ()=>{
+    const query = buscador.value.toLowerCase();
+    const filtrados = productos.filter(p=>p.nombre.toLowerCase().includes(query));
+    mostrarProductos(filtrados);
+});
+
+// Agregar producto
+formAgregar.addEventListener('submit',(e)=>{
+    e.preventDefault();
+    const nombre = document.getElementById('nombre').value;
+    const precio = document.getElementById('precio').value;
+    const fileInput = document.getElementById('imagenFile');
+    const stock = document.getElementById('stock').value === "true";
+
+    if(fileInput.files.length > 0){
+        const reader = new FileReader();
+        reader.onload = function(){
+            productos.push({ id: Date.now(), nombre, precio, stock, img: reader.result });
+            guardarProductos(); mostrarProductos(productos); formAgregar.reset();
+        };
+        reader.readAsDataURL(fileInput.files[0]);
+    } else {
+        productos.push({ id: Date.now(), nombre, precio, stock, img: null });
+        guardarProductos(); mostrarProductos(productos); formAgregar.reset();
+    }
+});
+
+// LOGIN ADMIN (usuario: admin / contraseña: 1234)
+loginForm.addEventListener('submit',(e)=>{
+    e.preventDefault();
+    const usuario = document.getElementById('usuario').value;
+    const contrasena = document.getElementById('contrasena').value;
+
+    if(usuario==='admin' && contrasena==='1234'){
+        loginForm.style.display='none';
+        formAgregar.style.display='flex';
+        mostrarProductos(productos);
+        alert('Bienvenido, admin!');
+    } else alert('Usuario o contraseña incorrectos.');
+});
+
+// Mostrar productos al inicio
+mostrarProductos(productos);
+</script>
+</body>
+</html>
